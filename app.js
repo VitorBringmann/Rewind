@@ -179,7 +179,7 @@
       li.style.setProperty("--c", COLORS[n % COLORS.length]);
       li.innerHTML = `<span class="cat-n">${String(n + 1).padStart(2, "0")}</span>
         <p class="cat-name"></p>
-        <svg viewBox="${n % 2 ? "0 0 100 100" : "0 0 200 200"}"><use href="${n % 2 ? "#art-peace" : "#art-flower"}"/></svg>
+        <svg viewBox="0 0 200 200"><use href="#art-sym"/></svg>
         <div class="cat-back" aria-hidden="true"><span class="cat-n"></span><p class="cat-desc"></p><span class="cat-hint">toque para voltar</span></div>`;
       $(".cat-name", li).textContent = c.categoria;
       $(".cat-back .cat-n", li).textContent = c.categoria;
@@ -240,7 +240,7 @@
       c.opcoes.forEach((op, k) => {
         const lab = document.createElement("label");
         lab.className = "opt";
-        lab.innerHTML = `<input type="radio" name="q" value=""><span class="opt-dot"><svg viewBox="0 0 200 200"><use href="#art-flower"/></svg></span><span class="opt-label"></span>`;
+        lab.innerHTML = `<input type="radio" name="q" value=""><span class="opt-dot"><svg viewBox="0 0 200 200"><use href="#art-sym"/></svg></span><span class="opt-label"></span>`;
         const inp = $("input", lab);
         inp.value = op; inp.id = "op" + k;
         inp.checked = cur === op;
