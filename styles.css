@@ -220,6 +220,12 @@ img, svg { display: block; }
 .q-bar span { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--orange) 0 18px, var(--mustard) 18px 36px, var(--teal) 36px 54px); transition: width .4s ease; }
 .q-desc { margin: -10px 0 18px; opacity: .8; }
 .options { display: grid; gap: 10px; margin-bottom: 26px; }
+.options:empty { display: none; }
+.free-wrap { margin-bottom: 26px; }
+/* Troca de tela com o teclado aberto: sem o "pop" do cartão (o iOS recolhe o teclado
+   e rola a página se o campo focado estiver se movendo ou invisível); só o texto troca. */
+.card.soft { animation: none; }
+.card.soft .card-title, .card.soft .q-desc, .card.soft .card-kicker { animation: fade-in .3s ease; }
 .opt { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 18px; border: 2px solid var(--ink); border-radius: 16px; background: #fff8e8; cursor: pointer; transition: background .2s, transform .15s; }
 .opt:hover { transform: translateX(4px); }
 .opt input { position: absolute; opacity: 0; pointer-events: none; }
@@ -297,6 +303,7 @@ img, svg { display: block; }
 .hero-sun { animation-name: spin-y; }
 @keyframes spin-y { from { transform: translateY(-50%) rotate(0); } to { transform: translateY(-50%) rotate(360deg); } }
 @keyframes marquee { to { transform: translateX(-50%); } }
+@keyframes fade-in { from { opacity: 0; } }
 @keyframes pop { from { opacity: 0; transform: scale(.94) translateY(16px); } }
 
 @media (prefers-reduced-motion: reduce) {
