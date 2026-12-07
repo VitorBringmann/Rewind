@@ -202,18 +202,61 @@
 
   /* ---------- Urna ---------- */
   const steps = { id: $("#step-id"), q: $("#step-q"), review: $("#step-review"), done: $("#step-done") };
+  const freeWrap = $("#q-free-wrap"), free = $("#q-free");
+
+  /* Teclado do celular: o iOS só mantém o teclado aberto se o foco passar de um
+     campo para outro de forma síncrona, dentro do toque, sem o campo sumir antes
+     nem estar se movendo. Por isso: o campo de resposta é sempre o mesmo elemento,
+     a nova tela aparece antes de a antiga sumir, e o foco usa preventScroll. */
+  const campoAtivo = () => {
+    const a = document.activeElement;
+    return a && a.matches && a.matches("input[type=text], input[type=email], textarea") ? a : null;
+  };
+  const focar = (el) => { try { el.focus({ preventScroll: true }); } catch (_) { el.focus(); } };
+
+  // Campo de texto que a tela vai ter, se houver
+  const campoDe = (name) =>
+    name === "id" ? $("#in-nome").value.trim() ? $("#in-email") : $("#in-nome")
+    : name === "q" && !freeWrap.hidden ? free : null;
+
   function show(name) {
-    Object.entries(steps).forEach(([k, el]) => (el.hidden = k !== name));
+    const alvo = steps[name];
+    const campo = campoAtivo() && campoDe(name);
+    alvo.classList.toggle("soft", !!campo);
+    alvo.hidden = false;
+    if (campo) focar(campo); // antes de esconder a tela atual, para o teclado não fechar
+    Object.entries(steps).forEach(([k, el]) => { if (k !== name) el.hidden = true; });
   }
 
-  
+  /* Botões da urna não roubam o foco do campo: no toque, o iOS tiraria o foco
+     (e o teclado) antes do clique. Com o teclado aberto, o toque vira o clique
+     ali mesmo, ainda dentro do gesto, e o foco vai direto para o próximo campo. */
+  document.querySelectorAll("#booth button").forEach((btn) => {
+    let x0 = 0, y0 = 0;
+    btn.addEventListener("mousedown", (e) => { if (campoAtivo()) e.preventDefault(); });
+    btn.addEventListener("touchstart", (e) => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+    btn.addEventListener("touchend", (e) => {
+      if (!campoAtivo() || btn.disabled) return;
+      const t = e.changedTouches[0];
+      if (Math.abs(t.clientX - x0) > 10 || Math.abs(t.clientY - y0) > 10) return; // foi rolagem
+      e.preventDefault();
+      btn.click();
+    });
+  });
+
+  // Enter no Nome vai para o E-mail, sem enviar o formulário (o envio fecha o teclado no iOS)
+  $("#in-nome").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    focar($("#in-email"));
+  });
 
   steps.id.addEventListener("submit", (e) => {
     e.preventDefault();
     state.nome = $("#in-nome").value.trim();
     state.email = $("#in-email").value.trim().toLowerCase();
     const msg = $("#id-msg");
-    const erro = (texto, campo) => { msg.textContent = texto; msg.className = "form-msg err"; campo.focus(); };
+    const erro = (texto, campo) => { msg.textContent = texto; msg.className = "form-msg err"; focar(campo); };
     if (state.nome.length < 2) return erro("Escreva seu nome.", $("#in-nome"));
     if (!EMAIL_OK.test(state.email)) return erro("Esse e-mail não parece válido. Confira se está no formato nome@dominio.com.", $("#in-email"));
     msg.textContent = ""; msg.className = "form-msg";
@@ -223,6 +266,13 @@
     renderQ();
     show("q");
   });
+
+  free.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    if (free.value.trim()) next();
+  });
+  free.addEventListener("input", () => { state.answers[state.cats[state.i].id] = free.value.trim(); syncNext(); });
 
   function renderQ() {
     const c = state.cats[state.i], total = state.cats.length;
@@ -235,7 +285,8 @@
     box.innerHTML = "";
     const cur = state.answers[c.id];
 
-    if (c.opcoes && c.opcoes.length) {
+    const temOpcoes = !!(c.opcoes && c.opcoes.length);
+    if (temOpcoes) {
       box.setAttribute("role", "radiogroup");
       c.opcoes.forEach((op, k) => {
         const lab = document.createElement("label");
@@ -250,18 +301,19 @@
       });
     } else {
       box.removeAttribute("role");
-      const ta = document.createElement("input");
-      ta.type = "text"; ta.id = "q-free"; ta.className = "free-text"; ta.maxLength = 200;
-      ta.placeholder = "Quem você indica?";
-      ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && ta.value.trim()) { e.preventDefault(); next(); } });
-      ta.value = cur || "";
-      ta.addEventListener("input", () => { state.answers[c.id] = ta.value.trim(); syncNext(); });
-      box.appendChild(ta);
+      free.value = cur || "";
     }
+    const teclado = !!campoAtivo();
+    if (temOpcoes && document.activeElement === free) free.blur(); // pergunta sem texto: o teclado fecha
+    freeWrap.hidden = temOpcoes;
+    if (!temOpcoes && teclado && document.activeElement !== free) focar(free);
     $("#q-prev").disabled = false;
     $("#q-next").textContent = state.i === total - 1 ? "Revisar" : "Próxima";
     syncNext();
-    steps.q.style.animation = "none"; void steps.q.offsetWidth; steps.q.style.animation = "";
+    // Com o teclado aberto o cartão não "pula" (o campo não pode se mover); só o texto troca
+    steps.q.classList.toggle("soft", teclado);
+    const anim = teclado ? [$("#q-title"), $("#q-desc"), $("#q-count")] : [steps.q];
+    anim.forEach((el) => { el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; });
   }
   function syncNext() {
     $("#q-next").disabled = !state.answers[state.cats[state.i].id];
@@ -295,7 +347,10 @@
     $("#send-msg").textContent = "";
     $("#send-msg").className = "form-msg";
   }
-  $("#r-back").addEventListener("click", () => { state.editando = true; state.i = 0; renderQ(); show("q"); });
+  $("#r-back").addEventListener("click", () => {
+    state.editando = true; state.i = 0; renderQ(); show("q");
+    if (!freeWrap.hidden) focar(free); // ainda dentro do toque: o teclado abre direto no campo
+  });
 
   $("#r-send").addEventListener("click", async () => {
     const votos = state.cats

@@ -95,11 +95,11 @@
           <h3 class="card-title">Quem está votando?</h3>
           <label class="field">
             <span>Seu nome</span>
-            <input type="text" name="nome" id="in-nome" required maxlength="80" placeholder="Seu nome" />
+            <input type="text" name="nome" id="in-nome" required maxlength="80" placeholder="Seu nome" autocomplete="name" enterkeyhint="next" />
           </label>
           <label class="field">
             <span>E-mail <small>(uma resposta por e-mail)</small></span>
-            <input type="email" name="email" id="in-email" required maxlength="120" placeholder="voce@exemplo.com" />
+            <input type="email" name="email" id="in-email" required maxlength="120" placeholder="voce@exemplo.com" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
           </label>
           <p class="form-msg" id="id-msg" role="status"></p>
           <button class="btn btn-pill" type="submit">Abrir a urna</button>
@@ -114,6 +114,7 @@
           <h3 class="card-title" id="q-title">Categoria</h3>
           <p class="q-desc" id="q-desc"></p>
           <div class="options" id="q-options" role="radiogroup"></div>
+          <div class="free-wrap" id="q-free-wrap" hidden><input type="text" id="q-free" class="free-text" maxlength="200" placeholder="Quem você indica?" autocomplete="off" enterkeyhint="next" aria-labelledby="q-title" /></div>
           <div class="q-nav">
             <button class="btn btn-ghost" type="button" id="q-prev">Voltar</button>
             <button class="btn btn-link" type="button" id="q-skip" hidden>Pular</button>
