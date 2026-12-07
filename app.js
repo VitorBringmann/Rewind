@@ -221,7 +221,8 @@
 
   function show(name) {
     const alvo = steps[name];
-    const campo = campoAtivo() && campoDe(name);
+    // Toda tela com campo de texto já chega com o foco nele (o toque é o gesto que o iOS exige)
+    const campo = campoDe(name);
     alvo.classList.toggle("soft", !!campo);
     alvo.hidden = false;
     if (campo) focar(campo); // antes de esconder a tela atual, para o teclado não fechar
@@ -303,10 +304,10 @@
       box.removeAttribute("role");
       free.value = cur || "";
     }
-    const teclado = !!campoAtivo();
     if (temOpcoes && document.activeElement === free) free.blur(); // pergunta sem texto: o teclado fecha
     freeWrap.hidden = temOpcoes;
-    if (!temOpcoes && teclado && document.activeElement !== free) focar(free);
+    if (!temOpcoes && !steps.q.hidden && document.activeElement !== free) focar(free);
+    const teclado = !!campoAtivo();
     $("#q-prev").disabled = false;
     $("#q-next").textContent = state.i === total - 1 ? "Revisar" : "Próxima";
     syncNext();
@@ -349,7 +350,6 @@
   }
   $("#r-back").addEventListener("click", () => {
     state.editando = true; state.i = 0; renderQ(); show("q");
-    if (!freeWrap.hidden) focar(free); // ainda dentro do toque: o teclado abre direto no campo
   });
 
   $("#r-send").addEventListener("click", async () => {
