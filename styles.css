@@ -36,9 +36,9 @@ img, svg { display: block; }
 [hidden] { display: none !important; }
 
 /* ---------- Arte (defaults) ---------- */
-.petals { fill: var(--red); stroke: var(--ink); stroke-width: 4; }
-.flower-core { fill: var(--mustard); stroke: var(--ink); stroke-width: 4; }
-.flower-dot { fill: var(--ink); }
+/* Símbolo do Rewind: nuvens e figura recoloríveis por contexto */
+.sym-cloud { fill: var(--sym-cloud, currentColor); }
+.sym-fig { fill: var(--sym-fig, currentColor); opacity: var(--sym-fig-op, .55); }
 
 /* Sóis giratórios em camada própria da GPU */
 .hero-sun, .welcome-bg, .booth-bg { will-change: transform; }
@@ -56,7 +56,7 @@ img, svg { display: block; }
 }
 .nav.hide { transform: translateY(-120%); }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-.brand-mark { width: 30px; color: var(--orange); }
+.brand-mark { width: 34px; color: var(--orange); --sym-fig: var(--ink); --sym-fig-op: 1; }
 .brand-name { font-family: var(--display); font-size: 24px; line-height: 1; color: var(--ink); }
 .brand-tag { font-size: 13px; opacity: .7; }
 .nav-links { display: flex; gap: 22px; margin-left: auto; font-family: var(--sub); font-size: 15px; }
@@ -124,7 +124,10 @@ img, svg { display: block; }
 /* ---------- Ticker ---------- */
 .ticker { background: var(--ink); color: var(--mustard); overflow: hidden; border-block: 2px solid var(--ink); transform: rotate(-1.5deg); margin: 0 -10px; }
 .ticker-track { display: flex; gap: 28px; width: max-content; padding: 16px 0; animation: marquee 32s linear infinite; font-family: var(--display); font-size: clamp(22px, 3vw, 34px); white-space: nowrap; }
-.ticker i { font-style: normal; color: var(--orange); }
+.ticker i { font-style: normal; display: grid; place-items: center; --sym-cloud: var(--orange); --sym-fig: var(--cream); --sym-fig-op: 1; }
+.ticker i svg { width: 1.15em; }
+.ticker i:nth-of-type(3n+2) { --sym-cloud: var(--teal); --sym-fig: var(--mustard); }
+.ticker i:nth-of-type(3n) { --sym-cloud: var(--red); }
 
 /* ---------- Atos ---------- */
 .act { padding: clamp(96px, 14vw, 180px) var(--gutter); max-width: 1280px; margin: 0 auto; }
@@ -134,7 +137,13 @@ img, svg { display: block; }
 .tile { aspect-ratio: 1; border-radius: 18px; border: 2px solid var(--ink); display: grid; place-items: center; padding: 18%; transition: transform .3s ease; }
 .tile:hover { transform: rotate(-6deg) scale(1.05); }
 .tile svg { width: 100%; color: var(--cream); }
-.tile .petals { fill: var(--cream); }
+.tile { --sym-fig-op: 1; }
+.t-orange { --sym-cloud: var(--ink); --sym-fig: var(--blue); }
+.t-blue { --sym-cloud: var(--cream); --sym-fig: var(--mustard); }
+.t-mustard { --sym-cloud: var(--plum); --sym-fig: var(--cream); }
+.t-red { --sym-cloud: var(--cream); --sym-fig: var(--ink); }
+.t-green { --sym-cloud: var(--mustard); --sym-fig: var(--cream); }
+.t-teal { --sym-cloud: var(--ink); --sym-fig: var(--cream); }
 .t-orange { background: var(--orange); } .t-blue { background: var(--blue); } .t-mustard { background: var(--mustard); }
 .t-red { background: var(--red); } .t-green { background: var(--green); } .t-teal { background: var(--teal); }
 @media (max-width: 700px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
@@ -172,8 +181,6 @@ img, svg { display: block; }
 .cat-n { font-family: var(--sub); font-size: 14px; opacity: .85; }
 .cat-name { font-family: var(--display); font-size: 26px; line-height: 1.05; margin: 22px 0 0; }
 .cat svg { position: absolute; right: -24px; bottom: -24px; width: 110px; opacity: .25; color: var(--cream); }
-.cat .petals { fill: var(--cream); stroke: none; }
-.cat .flower-core, .cat .flower-dot { fill: transparent; stroke: none; }
 .cat { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .cat:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .cat-back {
@@ -218,8 +225,7 @@ img, svg { display: block; }
 .opt input { position: absolute; opacity: 0; pointer-events: none; }
 .opt-dot { flex: none; width: 26px; height: 26px; border: 2px solid var(--ink); border-radius: 50%; display: grid; place-items: center; background: var(--cream); }
 .opt-dot svg { width: 18px; opacity: 0; transform: scale(.4) rotate(-90deg); transition: .25s; }
-.opt-dot .petals { fill: var(--cream); stroke: var(--ink); stroke-width: 10; }
-.opt-dot .flower-core { stroke-width: 10; }
+.opt-dot svg { color: var(--cream); --sym-fig: var(--ink); --sym-fig-op: 1; }
 .opt:has(input:checked) { background: var(--mustard); color: var(--ink); font-weight: 700; }
 .opt:has(input:checked) .opt-dot { background: var(--orange); }
 .opt:has(input:checked) .opt-dot svg { opacity: 1; transform: none; }
@@ -233,7 +239,7 @@ img, svg { display: block; }
 .form-msg { min-height: 1.5em; margin: 16px 0 0; font-weight: 500; }
 .form-msg.err { color: var(--red); }
 .card-done { text-align: center; }
-.done-art { width: 120px; margin: 0 auto 10px; animation: spin 12s linear infinite; }
+.done-art { width: 130px; margin: 0 auto 10px; --sym-cloud: var(--teal); --sym-fig: var(--orange); --sym-fig-op: 1; animation: sym-float 4s ease-in-out infinite; }
 .card-done .btn { margin-top: 18px; }
 
 /* ---------- Fecho ---------- */
@@ -286,6 +292,7 @@ img, svg { display: block; }
 @media (hover: none), (max-width: 760px) {
   .nav { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--cream); }
 }
+@keyframes sym-float { 50% { transform: translateY(-8px); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 .hero-sun { animation-name: spin-y; }
 @keyframes spin-y { from { transform: translateY(-50%) rotate(0); } to { transform: translateY(-50%) rotate(360deg); } }
