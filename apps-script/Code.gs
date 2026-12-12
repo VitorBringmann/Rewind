@@ -14,6 +14,12 @@
  *   Implantar > Nova implantação > App da Web
  *   Executar como: Eu  ·  Quem pode acessar: Qualquer pessoa
  * Cole a URL /exec em config.js (SCRIPT_URL).
+ *
+ * Segunda fase (final.html): o POST com { acao: "final" } grava os votos da final
+ * numa planilha própria, "Rewind Awards · Final", criada no seu Drive no primeiro voto
+ * (só você tem acesso). Também 1 voto por e-mail. Para atualizar uma implantação que já
+ * existe sem mudar a URL: Implantar > Gerenciar implantações > lápis > Versão: Nova versão.
+ * Depois rode uma vez a função autorizarFinal no editor para liberar o acesso a planilhas.
  */
 
 const TITULO_EMAIL = 'E-mail';
@@ -38,6 +44,7 @@ function doPost(e) {
   lock.waitLock(20000);
   try {
     const body = JSON.parse(e.postData.contents || '{}');
+    if (body.acao === 'final') return json_(gravarFinal_(body));
     const nome = limpar_(body.nome, 80);
     const email = limpar_(body.email, 120).toLowerCase();
     const votos = Array.isArray(body.votos) ? body.votos : [];
@@ -72,6 +79,61 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ---------- Segunda fase ---------- */
+const PROP_FINAL = 'FINAL_SHEET_ID';
+
+function planilhaFinal_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty(PROP_FINAL);
+  if (id) {
+    try { return SpreadsheetApp.openById(id).getSheets()[0]; } catch (e) { /* apagada: cria outra */ }
+  }
+  const ss = SpreadsheetApp.create('Rewind Awards · Final');
+  props.setProperty(PROP_FINAL, ss.getId());
+  const sh = ss.getSheets()[0];
+  sh.setName('Votos');
+  sh.appendRow(['Quando', 'Nome', 'E-mail']);
+  sh.setFrozenRows(1);
+  return sh;
+}
+
+function gravarFinal_(body) {
+  const nome = limpar_(body.nome, 80);
+  const email = limpar_(body.email, 120).toLowerCase();
+  const votos = body.votos && typeof body.votos === 'object' ? body.votos : {};
+  if (!nome) throw new Error('Nome obrigatório');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('E-mail inválido');
+
+  const sh = planilhaFinal_();
+  const ultima = sh.getLastRow();
+  if (ultima > 1) {
+    const emails = sh.getRange(2, 3, ultima - 1, 1).getValues();
+    if (emails.some(r => String(r[0]).trim().toLowerCase() === email)) throw new Error('Este e-mail já votou na final');
+  }
+
+  // Uma coluna por categoria; categoria nova ganha coluna nova no fim.
+  const cab = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  const linha = [new Date(), nome, email];
+  let gravados = 0;
+  Object.keys(votos).slice(0, 30).forEach(k => {
+    const cat = limpar_(k, 80), valor = limpar_(votos[k], 300);
+    if (!cat || !valor) return;
+    let col = cab.indexOf(cat);
+    if (col === -1) { cab.push(cat); col = cab.length - 1; sh.getRange(1, col + 1).setValue(cat); }
+    linha[col] = valor;
+    gravados++;
+  });
+  if (!gravados) throw new Error('Nenhum voto enviado');
+  for (let i = 0; i < cab.length; i++) if (linha[i] === undefined) linha[i] = '';
+  sh.appendRow(linha);
+  return { ok: true, gravados: gravados };
+}
+
+// Rode uma vez no editor depois de colar este arquivo, para autorizar o acesso a planilhas.
+function autorizarFinal() {
+  Logger.log(planilhaFinal_().getParent().getUrl());
 }
 
 function lerCategorias_() {

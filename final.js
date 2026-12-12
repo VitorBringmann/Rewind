@@ -1,0 +1,550 @@
+(() => {
+  "use strict";
+  const CFG = window.REWIND_CONFIG || {};
+  const DEMO = !CFG.SCRIPT_URL;
+  const $ = (s, r = document) => r.querySelector(s);
+  const COLORS = ["var(--orange)", "var(--teal)", "var(--red)", "var(--green)", "var(--plum)", "var(--blue)", "var(--mustard)"];
+  const FACE_COLORS = ["var(--teal)", "var(--red)", "var(--plum)", "var(--blue)", "var(--green)", "var(--orange)"];
+  const EMAIL_OK = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
+
+  /* ---------- Dados da final ----------
+     tipo "top3":   3 finalistas com foto (URL ou vazio para mostrar as iniciais).
+     tipo "musica": faixas com trecho (URL de áudio, início e duração em segundos); sem trecho, o botão de ouvir some.
+     tipo "livre":  campo de texto na votação.
+     Vencedores: só preencher na hora do encerramento ("vencedor": índice do finalista;
+     "vencedores": índices das faixas). Sem isso, o envelope mostra "a revelar". */
+  const pessoas = (...nomes) => nomes.map((nome) => ({ nome, foto: "" }));
+  const faixa = (titulo) => ({ titulo, artista: "", trecho: "", inicio: 0, duracao: 15 });
+  const FINAL = [
+    { id: "sons", tipo: "musica", categoria: "Sons do Ano", descricao: "Os sons mais marcantes da temporada. Escolha até 3.", escolher: 3,
+      faixas: ["À Espreita de Ti", "Deus de Paz", "Pisaduras", "Aviva Teu Povo", "O Hino", "Cristo é Superior",
+        "Abra o Livro", "O Carpinteiro", "Jesus Tu És Belo", "Pai Nosso"].map(faixa) },
+    { id: "engracado", tipo: "top3", categoria: "Engraçado do Ano", descricao: "O sujeito mais engraçado da temporada.",
+      finalistas: pessoas("Nathan", "Vitor", "Miquéias") },
+    { id: "icone", tipo: "top3", categoria: "Ícone do Ano", descricao: "O sujeito mais icônico da temporada.",
+      finalistas: pessoas("João Ingo", "Juliana", "Pedrinho") },
+    { id: "performatico", tipo: "top3", categoria: "Performático do Ano", descricao: "O sujeito que maior performou durante a temporada.",
+      finalistas: pessoas("Nathan", "Samuel", "Miquéias") },
+    { id: "canela", tipo: "top3", categoria: "Canela de Fogo", descricao: "O sujeito mais pentecostal da temporada.",
+      finalistas: pessoas("Laura", "João Ingo", "Clara") },
+    { id: "matraca", tipo: "top3", categoria: "Matraca do Ano", descricao: "O sujeito que mais hablou durante a temporada.",
+      finalistas: pessoas("Pedro Indiano", "Emanuel", "Juliana") },
+    { id: "estiloso", tipo: "top3", categoria: "Estiloso do Ano", descricao: "O sujeito que melhor se estilizou durante a temporada.",
+      finalistas: pessoas("Miquéias", "Bianca", "Sayuri") },
+    { id: "parabens", tipo: "top3", categoria: "Parabéns do Ano", descricao: "O sujeito da temporada que merece um parabéns.",
+      finalistas: pessoas("Pedrinho", "Juliana", "João Ingo") },
+    { id: "tigre", tipo: "top3", categoria: "Maior Tigre do Ano", descricao: "O maior tigre da temporada.",
+      finalistas: pessoas("Vitor", "João Ingo", "Lorenzo") },
+    { id: "hippie", tipo: "top3", categoria: "Quem seria um Hippie?", descricao: "O sujeito da temporada que seria um Hippie na década de 70.",
+      finalistas: pessoas("Clara", "Laura", "Calebe") },
+    { id: "noite", tipo: "livre", categoria: "Categoria da noite", descricao: "Indique um nome. Ganha o nome mais votado." },
+  ];
+
+  /* ---------- Fase (só na prévia: botões embaixo; no site, ?fase=encerramento) ---------- */
+  const params = new URLSearchParams(location.search);
+  function setFase(f) {
+    document.body.dataset.fase = f;
+    document.querySelectorAll(".fase-switch button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.fase === f)));
+    pararAudio();
+    iniciarChama();
+  }
+  document.querySelectorAll(".fase-switch button").forEach((b) => b.addEventListener("click", () => { setFase(b.dataset.fase); scrollTo(0, 0); }));
+  if (params.get("fase") === "encerramento") document.body.dataset.fase = "encerramento";
+  // O seletor de fase só aparece na prévia (?previa) ou sem backend.
+  if (!DEMO && !params.has("previa")) document.querySelectorAll(".fase-switch").forEach((el) => el.remove());
+
+  /* ---------- Nav some ao rolar ---------- */
+  const nav = $("#nav"); let lastY = 0;
+  addEventListener("scroll", () => {
+    const y = scrollY;
+    nav.classList.toggle("hide", y > lastY && y > 300);
+    lastY = y;
+  }, { passive: true });
+
+  /* ---------- Letras em chama (mesmo efeito do site) ---------- */
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const TW = 320, TH = 80;
+  const flameEls = [...document.querySelectorAll(".wobble, .groovy")];
+  flameEls.forEach((el) => { el.dataset.txt = el.textContent; el.setAttribute("aria-label", el.textContent); });
+  let nFiltro = 0;
+  const visiveis = new IntersectionObserver((es) => es.forEach((e) => {
+    const svg = e.target;
+    if (svg.pauseAnimations) e.isIntersecting ? svg.unpauseAnimations() : svg.pauseAnimations();
+  }), { rootMargin: "80px" });
+
+  function flameify() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    visiveis.disconnect();
+    flameEls.forEach((el) => {
+      el.textContent = "";
+      if (!el.offsetParent && getComputedStyle(el).position !== "fixed") { el.textContent = el.dataset.txt; return; } // fase escondida
+      const wraps = [];
+      el.dataset.txt.split(/(\s+)/).forEach((p) => {
+        if (!p) return;
+        if (/^\s+$/.test(p)) { el.append(" "); return; }
+        const w = document.createElement("span");
+        w.className = "fw"; w.setAttribute("aria-hidden", "true");
+        const t = document.createElement("span");
+        t.className = "fw-txt"; t.textContent = p;
+        const marca = document.createElement("span");
+        marca.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+        w.append(marca, t);
+        el.appendChild(w);
+        wraps.push([w, marca, p]);
+      });
+      const cs = getComputedStyle(el);
+      wraps.forEach(([w, marca, p]) => {
+        const r = w.getBoundingClientRect();
+        const W = Math.ceil(r.width), H = Math.ceil(r.height);
+        const base = marca.getBoundingClientRect().top - r.top;
+        const id = "fl" + (++nFiltro);
+        const fh = Math.max(H + 36, 2 * TH + 20);
+        const svg = document.createElementNS(SVGNS, "svg");
+        svg.setAttribute("width", W); svg.setAttribute("height", H);
+        svg.setAttribute("aria-hidden", "true");
+        svg.innerHTML =
+          `<defs><filter id="${id}" filterUnits="userSpaceOnUse" x="-14" y="-18" width="${W + 28}" height="${fh}" color-interpolation-filters="sRGB">` +
+          `<feTurbulence type="fractalNoise" baseFrequency="0.0125 0.025" numOctaves="2" seed="11" stitchTiles="stitch" x="0" y="0" width="${TW}" height="${TH}" result="n"/>` +
+          `<feTile in="n" result="t"/>` +
+          `<feOffset in="t" dx="0" dy="0" x="0" y="0" width="${TW}" height="${TH}" result="o">` +
+          `<animate attributeName="dy" from="0" to="-${TH}" dur="2s" repeatCount="indefinite"/></feOffset>` +
+          `<feTile in="o" result="t2"/>` +
+          `<feDisplacementMap in="SourceGraphic" in2="t2" scale="16" xChannelSelector="R" yChannelSelector="G"/>` +
+          `</filter></defs>`;
+        const tx = document.createElementNS(SVGNS, "text");
+        tx.setAttribute("x", "0"); tx.setAttribute("y", String(base));
+        tx.setAttribute("filter", `url(#${id})`);
+        tx.textContent = p;
+        tx.style.font = cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+        tx.style.letterSpacing = cs.letterSpacing;
+        tx.style.fill = cs.color;
+        svg.appendChild(tx);
+        w.appendChild(svg);
+        visiveis.observe(svg);
+      });
+    });
+  }
+  function iniciarChama() {
+    try { flameify(); }
+    catch (_) { flameEls.forEach((el) => { el.textContent = el.dataset.txt; }); }
+  }
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(iniciarChama);
+  let largura = innerWidth, tmr;
+  addEventListener("resize", () => {
+    if (innerWidth === largura) return;
+    largura = innerWidth;
+    clearTimeout(tmr); tmr = setTimeout(iniciarChama, 200);
+  });
+
+  /* ---------- Rosto: foto ou iniciais ---------- */
+  function iniciais(nome) {
+    const p = nome.trim().split(/\s+/);
+    return ((p[0] || "")[0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase();
+  }
+  function face(pessoa, k) {
+    const d = document.createElement("span");
+    d.className = "face";
+    d.style.setProperty("--f", FACE_COLORS[k % FACE_COLORS.length]);
+    if (pessoa.foto) {
+      const img = document.createElement("img");
+      img.src = pessoa.foto; img.alt = ""; img.loading = "lazy";
+      d.appendChild(img);
+    } else {
+      d.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#art-peace"/></svg><span></span>`;
+      d.lastChild.textContent = iniciais(pessoa.nome);
+    }
+    return d;
+  }
+
+  /* ---------- Grade de finalistas ---------- */
+  const grid = $("#fin-grid");
+  FINAL.forEach((c, n) => {
+    const li = document.createElement("li");
+    li.className = "fin";
+    li.style.setProperty("--c", COLORS[n % COLORS.length]);
+    li.innerHTML = `<span class="fin-n">${String(n + 1).padStart(2, "0")}</span><p class="fin-name"></p>`;
+    $(".fin-name", li).textContent = c.categoria;
+    if (c.tipo === "top3") {
+      const row = document.createElement("div");
+      row.className = "fin-faces";
+      c.finalistas.forEach((p, k) => row.appendChild(face(p, n + k)));
+      const nomes = document.createElement("span");
+      nomes.className = "fin-more";
+      nomes.textContent = c.finalistas.map((p) => p.nome).join(", ");
+      row.appendChild(nomes);
+      li.appendChild(row);
+    } else if (c.tipo === "musica") {
+      const ul = document.createElement("ul");
+      ul.className = "fin-tracks";
+      c.faixas.forEach((f) => { const t = document.createElement("li"); t.textContent = f.titulo; ul.appendChild(t); });
+      li.appendChild(ul);
+    } else {
+      const p = document.createElement("p");
+      p.className = "fin-livre";
+      p.textContent = "Categoria nova, votada na hora. Escreva um nome.";
+      li.appendChild(p);
+    }
+    grid.appendChild(li);
+  });
+
+  /* ---------- Trechos de música ----------
+     Com URL em "trecho", toca o arquivo do início indicado pelo tempo de "duracao".
+     Sem URL (prévia), toca uma melodia curta gerada no navegador. */
+  let tocando = null;
+  function pararAudio() {
+    if (!tocando) return;
+    tocando.stop();
+    tocando = null;
+  }
+  function tocar(faixa, k, btn, barra) {
+    const mesmo = tocando && tocando.btn === btn;
+    pararAudio();
+    if (mesmo) return;
+    const dur = faixa.duracao || 15;
+    let parar, t0 = performance.now(), raf;
+    if (faixa.trecho) {
+      const a = new Audio(faixa.trecho);
+      a.currentTime = faixa.inicio || 0;
+      a.play().catch(() => {});
+      parar = () => a.pause();
+    } else {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new Ctx();
+      const escala = [0, 2, 4, 7, 9, 12, 14, 16];
+      const raiz = 220 * Math.pow(2, (k * 2) / 12);
+      for (let i = 0; i < 24; i++) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = i % 4 === 0 ? "triangle" : "sine";
+        o.frequency.value = raiz * Math.pow(2, escala[(i * (k + 3)) % escala.length] / 12);
+        const t = ctx.currentTime + i * 0.32;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.12, t + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+        o.connect(g).connect(ctx.destination);
+        o.start(t); o.stop(t + 0.32);
+      }
+      parar = () => ctx.close();
+    }
+    const fim = Math.min(dur, faixa.trecho ? dur : 7.7);
+    btn.classList.add("on");
+    btn.setAttribute("aria-label", "Pausar trecho de " + faixa.titulo);
+    const passo = () => {
+      const s = (performance.now() - t0) / 1000;
+      barra.style.width = Math.min(s / fim, 1) * 100 + "%";
+      if (s >= fim) { pararAudio(); return; }
+      raf = requestAnimationFrame(passo);
+    };
+    raf = requestAnimationFrame(passo);
+    tocando = {
+      btn,
+      stop() {
+        cancelAnimationFrame(raf); parar();
+        btn.classList.remove("on");
+        btn.setAttribute("aria-label", "Ouvir trecho de " + faixa.titulo);
+        barra.style.width = "0";
+      },
+    };
+  }
+
+  /* ---------- Urna da final ---------- */
+  const st = { i: 0, votos: {}, nome: "", email: "", editando: false };
+  const passos = { id: $("#f-id"), q: $("#f-q"), review: $("#f-review"), done: $("#f-done") };
+  const show = (n) => Object.entries(passos).forEach(([k, el]) => (el.hidden = k !== n));
+
+  passos.id.addEventListener("submit", (e) => {
+    e.preventDefault();
+    st.nome = $("#f-nome").value.trim();
+    st.email = $("#f-email").value.trim().toLowerCase();
+    const msg = $("#f-id-msg");
+    const erro = (t, campo) => { msg.textContent = t; msg.className = "form-msg err"; campo.focus(); };
+    if (st.nome.length < 2) return erro("Escreva seu nome.", $("#f-nome"));
+    if (!EMAIL_OK.test(st.email)) return erro("Esse e-mail não parece válido. Confira se está no formato nome@dominio.com.", $("#f-email"));
+    msg.textContent = ""; msg.className = "form-msg";
+    st.i = 0; st.editando = false;
+    render(); show("q");
+  });
+
+  function temVoto(c) {
+    const v = st.votos[c.id];
+    return c.tipo === "musica" ? Array.isArray(v) && v.length > 0 : !!v;
+  }
+  function sync() {
+    $("#f-next").disabled = !temVoto(FINAL[st.i]);
+    $("#f-skip").hidden = !st.editando;
+  }
+
+  function render() {
+    pararAudio();
+    const c = FINAL[st.i], total = FINAL.length;
+    $("#f-count").textContent = `Categoria ${st.i + 1} de ${total}`;
+    $("#f-bar").style.width = (st.i / total) * 100 + "%";
+    $("#f-title").textContent = c.categoria;
+    $("#f-desc").textContent = c.descricao || "";
+    const box = $("#f-body");
+    box.innerHTML = "";
+
+    if (c.tipo === "top3") {
+      const g = document.createElement("div");
+      g.className = "pick3"; g.setAttribute("role", "radiogroup"); g.setAttribute("aria-label", c.categoria);
+      c.finalistas.forEach((p, k) => {
+        const lab = document.createElement("label");
+        lab.className = "pol";
+        lab.innerHTML = `<input type="radio" name="pick"><span class="pol-photo"></span><span class="pol-name"></span>` +
+          `<svg class="pol-badge" viewBox="0 0 200 200" aria-hidden="true"><use href="#art-flower"/></svg>`;
+        $(".pol-photo", lab).appendChild(face(p, st.i + k));
+        $(".pol-name", lab).textContent = p.nome;
+        const inp = $("input", lab);
+        inp.checked = st.votos[c.id] === p.nome;
+        inp.addEventListener("change", () => { st.votos[c.id] = p.nome; sync(); });
+        g.appendChild(lab);
+      });
+      box.appendChild(g);
+    } else if (c.tipo === "musica") {
+      const lista = document.createElement("div");
+      lista.className = "tracks";
+      const escolhidas = st.votos[c.id] || (st.votos[c.id] = []);
+      const cont = document.createElement("p");
+      cont.className = "pick-count";
+      const atualizar = () => {
+        cont.innerHTML = `<b>${escolhidas.length}</b> de ${c.escolher} escolhidas`;
+        lista.querySelectorAll(".track-pick input").forEach((i) => { i.disabled = !i.checked && escolhidas.length >= c.escolher; });
+        sync();
+      };
+      c.faixas.forEach((f, k) => {
+        const row = document.createElement("div");
+        row.className = "track";
+        row.innerHTML =
+          `<button type="button" class="play"><svg class="i-play" viewBox="0 0 24 24"><path d="M7 4l14 8-14 8z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>` +
+          `<span class="track-info"><span class="track-title"></span><span class="track-artist"></span><span class="track-bar"><i></i></span></span>` +
+          `<label class="track-pick"><input type="checkbox"><span class="opt-dot"><svg viewBox="0 0 200 200"><use href="#art-flower"/></svg></span></label>`;
+        $(".track-title", row).textContent = f.titulo;
+        $(".track-artist", row).textContent = f.artista;
+        const btn = $(".play", row);
+        btn.setAttribute("aria-label", "Ouvir trecho de " + f.titulo);
+        btn.addEventListener("click", () => tocar(f, k, btn, $(".track-bar i", row)));
+        if (!f.trecho && !DEMO) { btn.disabled = true; btn.setAttribute("aria-hidden", "true"); btn.tabIndex = -1; row.classList.add("sem-trecho"); }
+        const inp = $("input", row);
+        inp.setAttribute("aria-label", "Escolher " + f.titulo);
+        inp.checked = escolhidas.includes(f.titulo);
+        inp.addEventListener("change", () => {
+          const at = escolhidas.indexOf(f.titulo);
+          if (inp.checked && at < 0) escolhidas.push(f.titulo);
+          if (!inp.checked && at >= 0) escolhidas.splice(at, 1);
+          atualizar();
+        });
+        lista.appendChild(row);
+      });
+      box.append(lista, cont);
+      atualizar();
+    } else {
+      const inp = document.createElement("input");
+      inp.type = "text"; inp.className = "free-text"; inp.maxLength = 120;
+      inp.placeholder = "Qual nome você indica?";
+      inp.value = st.votos[c.id] || "";
+      inp.style.marginBottom = "26px";
+      inp.addEventListener("input", () => { st.votos[c.id] = inp.value.trim(); sync(); });
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && inp.value.trim()) { e.preventDefault(); avancar(); } });
+      box.appendChild(inp);
+    }
+    $("#f-next").textContent = st.i === total - 1 ? "Revisar" : "Próxima";
+    sync();
+    passos.q.style.animation = "none"; void passos.q.offsetWidth; passos.q.style.animation = "";
+  }
+
+  function avancar() {
+    if (st.i < FINAL.length - 1) { st.i++; render(); }
+    else { revisar(); show("review"); }
+  }
+  $("#f-next").addEventListener("click", avancar);
+  $("#f-skip").addEventListener("click", () => { revisar(); show("review"); });
+  $("#f-prev").addEventListener("click", () => { if (st.i === 0) { pararAudio(); show("id"); } else { st.i--; render(); } });
+
+  function revisar() {
+    pararAudio();
+    const ol = $("#f-list");
+    ol.innerHTML = "";
+    FINAL.forEach((c, n) => {
+      const li = document.createElement("li");
+      li.className = "rev" + (c.tipo === "musica" ? " rev-music" : c.tipo === "livre" ? " rev-livre" : "");
+      li.style.setProperty("--c", COLORS[n % COLORS.length]);
+      li.tabIndex = 0;
+      li.setAttribute("role", "button");
+      li.innerHTML = `<div><span class="rev-n">${String(n + 1).padStart(2, "0")}</span><span class="rev-cat"></span></div>` +
+        `<svg class="rev-art" viewBox="${n % 2 ? "0 0 100 100" : "0 0 200 200"}" aria-hidden="true"><use href="${n % 2 ? "#art-peace" : "#art-flower"}"/></svg>`;
+      $(".rev-cat", li).textContent = c.categoria;
+      const txt = li.firstChild, v = st.votos[c.id];
+      if (!temVoto(c)) {
+        const p = document.createElement("span");
+        p.className = "rev-pick vazio"; p.textContent = "sem voto, toque para votar";
+        txt.appendChild(p);
+      } else if (c.tipo === "musica") {
+        const ul = document.createElement("ul");
+        ul.className = "rev-tracks";
+        v.forEach((t) => { const it = document.createElement("li"); it.innerHTML = `<span class="disc"></span><span></span>`; it.lastChild.textContent = t; ul.appendChild(it); });
+        txt.appendChild(ul);
+      } else {
+        const p = document.createElement("span");
+        p.className = "rev-pick"; p.textContent = v;
+        txt.appendChild(p);
+        if (c.tipo === "top3") {
+          const k = c.finalistas.findIndex((f) => f.nome === v);
+          li.insertBefore(face(c.finalistas[k], n + k), li.querySelector(".rev-art"));
+        }
+      }
+      li.setAttribute("aria-label", "Mudar voto em " + c.categoria);
+      const ir = () => { st.editando = true; st.i = n; render(); show("q"); };
+      li.addEventListener("click", ir);
+      li.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ir(); } });
+      ol.appendChild(li);
+    });
+    $("#f-send-msg").textContent = "";
+  }
+  $("#f-back").addEventListener("click", () => { st.editando = true; st.i = 0; render(); show("q"); });
+
+  $("#f-send").addEventListener("click", async () => {
+    const msg = $("#f-send-msg"), btn = $("#f-send");
+    if (!FINAL.some(temVoto)) { msg.textContent = "Vote em pelo menos uma categoria."; msg.className = "form-msg err"; return; }
+    btn.disabled = true; btn.textContent = "Enviando…";
+    const r = await enviarFinal({ nome: st.nome, email: st.email, votos: st.votos }).catch(() => ({ ok: false, erro: "Sem conexão. Tente de novo." }));
+    if (!r.ok) {
+      msg.textContent = r.erro || "Não deu para enviar. Tente de novo."; msg.className = "form-msg err";
+      btn.disabled = false; btn.textContent = "Enviar votos"; return;
+    }
+    btn.disabled = false; btn.textContent = "Enviar votos";
+    $("#f-done-name").textContent = st.nome;
+    show("done");
+  });
+
+  async function enviarFinal(dados) {
+    if (DEMO) {
+      // Sem backend: guarda só no navegador.
+      try {
+        const todos = JSON.parse(localStorage.getItem("rewind-final-votos") || "[]");
+        if (todos.some((v) => v.email === dados.email)) return { ok: false, erro: "Este e-mail já votou na final." };
+        todos.push({ ...dados, quando: new Date().toISOString() });
+        localStorage.setItem("rewind-final-votos", JSON.stringify(todos));
+      } catch (_) {}
+      await new Promise((r) => setTimeout(r, 700));
+      return { ok: true };
+    }
+    const votos = {};
+    FINAL.forEach((c) => { if (temVoto(c)) votos[c.categoria] = c.tipo === "musica" ? st.votos[c.id].join(" | ") : st.votos[c.id]; });
+    // text/plain evita o preflight CORS, que o Apps Script não responde
+    const res = await fetch(CFG.SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ acao: "final", nome: dados.nome, email: dados.email, votos }),
+    });
+    return res.json();
+  }
+
+  /* ---------- Envelopes do encerramento ---------- */
+  const envGrid = $("#env-grid");
+  FINAL.forEach((c, n) => {
+    const li = document.createElement("li");
+    li.className = "env";
+    li.tabIndex = 0;
+    li.setAttribute("role", "button");
+    li.setAttribute("aria-expanded", "false");
+    li.style.setProperty("--c", COLORS[n % COLORS.length]);
+    li.innerHTML =
+      `<div class="env-front"><span class="env-flap"></span>` +
+      `<span class="env-seal"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#art-peace"/></svg></span>` +
+      `<span class="env-n">${String(n + 1).padStart(2, "0")}</span><p class="env-cat"></p><span class="env-hint">toque para abrir</span></div>` +
+      `<div class="env-win" aria-hidden="true"><p class="win-kicker"></p></div>`;
+    $(".env-cat", li).textContent = c.categoria;
+    li.setAttribute("aria-label", "Envelope: " + c.categoria);
+    const win = $(".env-win", li);
+    $(".win-kicker", li).textContent = c.categoria;
+
+    const revelado = c.tipo === "musica" ? Array.isArray(c.vencedores) && c.vencedores.length > 0
+      : c.tipo === "top3" ? Number.isInteger(c.vencedor) && !!c.finalistas[c.vencedor] : !!c.vencedor;
+    if (!revelado) {
+      const h = document.createElement("p");
+      h.className = "win-name"; h.textContent = "a revelar";
+      const l = document.createElement("p");
+      l.className = "win-label"; l.textContent = "na noite do encerramento";
+      win.append(h, l);
+    } else if (c.tipo === "musica") {
+      const ol = document.createElement("ol");
+      ol.className = "win-podium";
+      c.vencedores.forEach((idx, pos) => {
+        const f = c.faixas[idx];
+        const it = document.createElement("li");
+        it.innerHTML = `<span class="win-pos">${pos + 1}º</span><span><span class="track-title"></span><span class="track-artist"></span></span>`;
+        $(".track-title", it).textContent = f.titulo;
+        $(".track-artist", it).textContent = f.artista;
+        ol.appendChild(it);
+      });
+      win.appendChild(ol);
+    } else {
+      const nome = c.tipo === "top3" ? c.finalistas[c.vencedor].nome : c.vencedor;
+      if (c.tipo === "top3") {
+        const fw = document.createElement("div");
+        fw.className = "win-face";
+        fw.appendChild(face(c.finalistas[c.vencedor], n + c.vencedor));
+        win.appendChild(fw);
+      }
+      const h = document.createElement("p");
+      h.className = "win-name"; h.textContent = nome;
+      const l = document.createElement("p");
+      l.className = "win-label"; l.textContent = c.tipo === "livre" ? "o nome mais votado" : "vencedor";
+      win.append(h, l);
+    }
+
+    const alternar = (ev) => {
+      if (li.classList.contains("tremendo")) return;
+      if (li.classList.contains("aberto")) {
+        li.classList.remove("aberto");
+        li.setAttribute("aria-expanded", "false");
+        win.setAttribute("aria-hidden", "true");
+        return;
+      }
+      const calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      li.classList.add("tremendo");
+      setTimeout(() => {
+        li.classList.remove("tremendo");
+        li.classList.add("aberto");
+        li.setAttribute("aria-expanded", "true");
+        win.setAttribute("aria-hidden", "false");
+        if (!calmo) {
+          const r = li.getBoundingClientRect();
+          petalas(r.left + r.width / 2, r.top + r.height * 0.45);
+        }
+      }, calmo ? 0 : 900);
+    };
+    li.addEventListener("click", alternar);
+    li.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); alternar(); } });
+    envGrid.appendChild(li);
+  });
+
+  /* pétalas que estouram do envelope */
+  const PETAL_COLORS = ["#e8582a", "#e3a72f", "#2a8c9a", "#c8312a", "#7a9a3a", "#5a2d5e", "#f3e7cc"];
+  function petalas(x, y) {
+    const box = document.createElement("div");
+    box.className = "petal-burst";
+    box.style.left = x + "px"; box.style.top = y + "px";
+    document.body.appendChild(box);
+    const n = 26;
+    for (let i = 0; i < n; i++) {
+      const s = document.createElementNS(SVGNS, "svg");
+      s.setAttribute("viewBox", "0 0 200 200");
+      s.innerHTML = `<use href="#art-flower"/>`;
+      s.style.setProperty("--pc", PETAL_COLORS[i % PETAL_COLORS.length]);
+      box.appendChild(s);
+      const ang = (Math.PI * 2 * i) / n + Math.random() * 0.4;
+      const dist = 90 + Math.random() * 140;
+      const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist - 60;
+      const rot = (Math.random() * 720 - 360) | 0;
+      const esc = 0.6 + Math.random() * 0.9;
+      s.animate([
+        { transform: "translate(0,0) scale(.2) rotate(0deg)", opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${esc}) rotate(${rot / 2}deg)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(${dx * 1.15}px, ${dy + 160}px) scale(${esc * 0.8}) rotate(${rot}deg)`, opacity: 0 },
+      ], { duration: 1500 + Math.random() * 600, easing: "cubic-bezier(.2,.7,.4,1)", fill: "forwards" });
+    }
+    setTimeout(() => box.remove(), 2400);
+  }
+
+  if (document.body.dataset.fase === "encerramento") setFase("encerramento");
+})();
