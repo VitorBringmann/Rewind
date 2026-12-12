@@ -19,7 +19,12 @@
        VENCEDORES: só na hora do encerramento, pelo título da categoria. Nome do vencedor,
                    ou lista de músicas em ordem. Sem isso, o envelope mostra "a revelar". */
   const ESCOLHER_SONS = 3;
-  const FOTOS = {};
+  // Fotos: "fotos/<nome>-rosto.jpg" (círculo) e "fotos/<nome>.jpg" (cartão inteiro, no envelope do vencedor).
+  const FOTOS = {
+    "Clara": "clara", "Laura": "laura", "Juliana": "juliana", "Miquéias": "miqueias", "Nathan": "nathan",
+    "Pedro Indiano": "pedro-indiano", "Pedrin": "pedrinho", "Pedrinho": "pedrinho", "João Ingo": "joao-ingo",
+  };
+  const foto = (nome) => { const f = buscar(FOTOS, nome); return f ? { foto: `fotos/${f}-rosto.jpg`, cartao: `fotos/${f}.jpg` } : { foto: "" }; };
   const yt = (id, de, ate) => {
     const seg = (t) => t.split(":").reduce((a, n) => a * 60 + Number(n), 0);
     return { url: "https://youtu.be/" + id, inicio: seg(de), duracao: seg(ate) - seg(de) };
@@ -83,7 +88,7 @@
         vencedores: Array.isArray(venc) ? venc.map((t) => indice(ops, t)).filter((i) => i >= 0) : undefined };
     }
     if (ops.length) {
-      return { ...base, tipo: "top3", finalistas: ops.map((nome) => ({ nome, foto: buscar(FOTOS, nome) || "" })),
+      return { ...base, tipo: "top3", finalistas: ops.map((nome) => ({ nome, ...foto(nome) })),
         vencedor: venc ? indice(ops, venc) : undefined };
     }
     return { ...base, tipo: "livre", descricao: base.descricao || "Indique um nome. Ganha o nome mais votado.", vencedor: venc || "" };
@@ -575,7 +580,13 @@
       win.appendChild(ol);
     } else {
       const nome = c.tipo === "top3" ? c.finalistas[c.vencedor].nome : c.vencedor;
-      if (c.tipo === "top3") {
+      const cartao = c.tipo === "top3" ? c.finalistas[c.vencedor].cartao : c.cartao;
+      if (cartao) {
+        li.classList.add("com-cartao");
+        const img = document.createElement("img");
+        img.className = "win-card"; img.src = cartao; img.alt = "Cartão de " + nome; img.loading = "lazy";
+        win.appendChild(img);
+      } else if (c.tipo === "top3") {
         const fw = document.createElement("div");
         fw.className = "win-face";
         fw.appendChild(face(c.finalistas[c.vencedor], n + c.vencedor));

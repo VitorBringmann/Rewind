@@ -193,6 +193,12 @@ body[data-fase="encerramento"] [data-so="votacao"] { display: none !important; }
 .win-face .face { font-size: 42px; box-shadow: 0 0 0 6px var(--c); }
 .win-name { font-family: var(--display); font-size: 30px; line-height: 1.05; margin: 0; }
 .win-label { margin: 8px 0 0; font-family: var(--sub); font-size: 14px; opacity: .7; }
+/* vencedor com cartão: o envelope cresce e mostra o cartão inteiro */
+.env.com-cartao.aberto { aspect-ratio: 2266 / 3295; }
+.env.com-cartao .env-win { padding: 0; background: var(--ink); }
+.env.com-cartao .win-card { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.env.com-cartao .win-kicker { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1; margin: 0; padding: 5px 12px; border-radius: 99px; background: var(--cream); filter: none; white-space: nowrap; }
+.env.com-cartao .win-name, .env.com-cartao .win-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .win-podium { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 8px; text-align: left; }
 .win-podium li { display: grid; grid-template-columns: 38px 1fr; gap: 10px; align-items: center; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 14px; background: #fff8e8; }
 .win-podium li:first-child { background: var(--mustard); }
