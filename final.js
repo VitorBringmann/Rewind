@@ -39,7 +39,21 @@
   // Procura pelo nome sem ligar para maiúsculas, acentos e espaços extras.
   const chave = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
   const buscar = (obj, nome) => { const k = chave(nome); const e = Object.keys(obj).find((x) => chave(x) === k); return e ? obj[e] : undefined; };
-  const VENCEDORES = {};
+  const VENCEDORES = {
+    "Sons do Ano": ["Deus de Paz", "À Espreita de Ti", "Pisaduras"],
+    "Engraçado do Ano": "Nathan",
+    "Ícone do Ano": "João Ingo",
+    "Performático do Ano": "Nathan",
+    "Canela de Fogo": "Clara",
+    "Matraca do Ano": "Pedro Indiano",
+    "Estiloso do Ano": "Miquéias",
+    "Parabéns do Ano": "Pedrin",
+    "Maior Tigre do Ano": "João Ingo",
+    "Quem seria um Hippie?": "Laura",
+    "Categoria da Noite": "Juliana",
+  };
+  // Com vencedores definidos, o site abre no encerramento (?fase=votacao volta para a votação).
+  const ENCERRADO = Object.keys(VENCEDORES).length > 0;
 
   // Cópia do formulário, usada só se não der para ler o original (prévia sem internet).
   const COPIA_FORM = [
@@ -57,6 +71,7 @@
     ["Categoria da Noite", "TEXT", "", []],
   ].map(([categoria, tipo, descricao, opcoes]) => ({ id: "", categoria, tipo, descricao, opcoes }));
 
+  const indice = (ops, nome) => ops.findIndex((o) => chave(o) === chave(nome));
   const deFormulario = (c) => {
     const base = { id: c.id, categoria: c.categoria, descricao: (c.descricao || "").trim() };
     const ops = c.opcoes || [];
@@ -65,11 +80,11 @@
       return { ...base, tipo: "musica", escolher: Math.min(ESCOLHER_SONS, ops.length),
         descricao: (base.descricao ? base.descricao + " " : "") + `Escolha até ${Math.min(ESCOLHER_SONS, ops.length)}.`,
         faixas: ops.map((titulo) => ({ titulo, artista: "", ...(buscar(TRECHOS, titulo) || {}) })),
-        vencedores: Array.isArray(venc) ? venc.map((t) => ops.indexOf(t)).filter((i) => i >= 0) : undefined };
+        vencedores: Array.isArray(venc) ? venc.map((t) => indice(ops, t)).filter((i) => i >= 0) : undefined };
     }
     if (ops.length) {
       return { ...base, tipo: "top3", finalistas: ops.map((nome) => ({ nome, foto: buscar(FOTOS, nome) || "" })),
-        vencedor: venc ? ops.indexOf(venc) : undefined };
+        vencedor: venc ? indice(ops, venc) : undefined };
     }
     return { ...base, tipo: "livre", descricao: base.descricao || "Indique um nome. Ganha o nome mais votado.", vencedor: venc || "" };
   };
@@ -95,7 +110,8 @@
     iniciarChama();
   }
   document.querySelectorAll(".fase-switch button").forEach((b) => b.addEventListener("click", () => { setFase(b.dataset.fase); scrollTo(0, 0); }));
-  if (params.get("fase") === "encerramento") document.body.dataset.fase = "encerramento";
+  const faseUrl = params.get("fase");
+  if (faseUrl === "encerramento" || (ENCERRADO && faseUrl !== "votacao")) document.body.dataset.fase = "encerramento";
   // O seletor de fase só aparece na prévia (?previa) ou sem backend.
   if (!DEMO && !params.has("previa")) document.querySelectorAll(".fase-switch").forEach((el) => el.remove());
 
