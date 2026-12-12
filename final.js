@@ -8,37 +8,65 @@
   const EMAIL_OK = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
 
   /* ---------- Dados da final ----------
-     tipo "top3":   3 finalistas com foto (URL ou vazio para mostrar as iniciais).
-     tipo "musica": faixas com trecho (URL de áudio, início e duração em segundos); sem trecho, o botão de ouvir some.
-     tipo "livre":  campo de texto na votação.
-     Vencedores: só preencher na hora do encerramento ("vencedor": índice do finalista;
-     "vencedores": índices das faixas). Sem isso, o envelope mostra "a revelar". */
-  const pessoas = (...nomes) => nomes.map((nome) => ({ nome, foto: "" }));
-  const faixa = (titulo) => ({ titulo, artista: "", trecho: "", inicio: 0, duracao: 15 });
-  const FINAL = [
-    { id: "sons", tipo: "musica", categoria: "Sons do Ano", descricao: "Os sons mais marcantes da temporada. Escolha até 3.", escolher: 3,
-      faixas: ["À Espreita de Ti", "Deus de Paz", "Pisaduras", "Aviva Teu Povo", "O Hino", "Cristo é Superior",
-        "Abra o Livro", "O Carpinteiro", "Jesus Tu És Belo", "Pai Nosso"].map(faixa) },
-    { id: "engracado", tipo: "top3", categoria: "Engraçado do Ano", descricao: "O sujeito mais engraçado da temporada.",
-      finalistas: pessoas("Nathan", "Vitor", "Miquéias") },
-    { id: "icone", tipo: "top3", categoria: "Ícone do Ano", descricao: "O sujeito mais icônico da temporada.",
-      finalistas: pessoas("João Ingo", "Juliana", "Pedrinho") },
-    { id: "performatico", tipo: "top3", categoria: "Performático do Ano", descricao: "O sujeito que maior performou durante a temporada.",
-      finalistas: pessoas("Nathan", "Samuel", "Miquéias") },
-    { id: "canela", tipo: "top3", categoria: "Canela de Fogo", descricao: "O sujeito mais pentecostal da temporada.",
-      finalistas: pessoas("Laura", "João Ingo", "Clara") },
-    { id: "matraca", tipo: "top3", categoria: "Matraca do Ano", descricao: "O sujeito que mais hablou durante a temporada.",
-      finalistas: pessoas("Pedro Indiano", "Emanuel", "Juliana") },
-    { id: "estiloso", tipo: "top3", categoria: "Estiloso do Ano", descricao: "O sujeito que melhor se estilizou durante a temporada.",
-      finalistas: pessoas("Miquéias", "Bianca", "Sayuri") },
-    { id: "parabens", tipo: "top3", categoria: "Parabéns do Ano", descricao: "O sujeito da temporada que merece um parabéns.",
-      finalistas: pessoas("Pedrinho", "Juliana", "João Ingo") },
-    { id: "tigre", tipo: "top3", categoria: "Maior Tigre do Ano", descricao: "O maior tigre da temporada.",
-      finalistas: pessoas("Vitor", "João Ingo", "Lorenzo") },
-    { id: "hippie", tipo: "top3", categoria: "Quem seria um Hippie?", descricao: "O sujeito da temporada que seria um Hippie na década de 70.",
-      finalistas: pessoas("Clara", "Laura", "Calebe") },
-    { id: "noite", tipo: "livre", categoria: "Categoria da noite", descricao: "Indique um nome. Ganha o nome mais votado." },
-  ];
+     As categorias e as opções vêm do próprio formulário "Awards", pelo Apps Script:
+       caixas de seleção    → músicas (escolha até ESCOLHER_SONS)
+       múltipla escolha     → finalistas com foto
+       texto                → resposta livre
+     O que o formulário não guarda fica aqui, pelo nome exato da opção:
+       FOTOS:      URL da foto de cada finalista (vazio = iniciais).
+       TRECHOS:    áudio de cada música. url = arquivo .mp3/.m4a, link do Spotify ou do YouTube;
+                   inicio/duracao em segundos (valem para arquivo e YouTube).
+       VENCEDORES: só na hora do encerramento, pelo título da categoria. Nome do vencedor,
+                   ou lista de músicas em ordem. Sem isso, o envelope mostra "a revelar". */
+  const ESCOLHER_SONS = 3;
+  const FOTOS = {};
+  const TRECHOS = {};
+  const VENCEDORES = {};
+
+  // Cópia do formulário, usada só se não der para ler o original (prévia sem internet).
+  const COPIA_FORM = [
+    ["Sons do Ano", "CHECKBOX", "Indique os sons mais marcantes da temporada.",
+      ["Deus de Paz", "À Espreita de Ti", "Pisaduras", "Aviva Teu Povo", "Como Prometestes", "O Hino", "Cristo É Superior", "Abra o Livro", "Pai Nosso"]],
+    ["Engraçado do ano", "MULTIPLE_CHOICE", "Indique o sujeito mais engraçado da temporada.", ["Vitor", "Nathan", "Miquéias"]],
+    ["Ícone do Ano", "MULTIPLE_CHOICE", "Indique o sujeito mais icônico da temporada.", ["João Ingo", "Juliana", "Pedrin"]],
+    ["Performático do Ano", "MULTIPLE_CHOICE", "Indique o sujeito que maior performou durante a temporada.", ["Samuel", "Nathan", "Miquéias"]],
+    ["Canela de Fogo", "MULTIPLE_CHOICE", "Indique o sujeito mais pentecostal da temporada.", ["Laura", "Clara", "João Ingo"]],
+    ["Matraca do Ano", "MULTIPLE_CHOICE", "Indique o sujeito que mais hablou durante a temporada.", ["Juliana", "Pedro Indiano", "Emanuel"]],
+    ["Parabéns do Ano", "MULTIPLE_CHOICE", "Indique o sujeito da temporada que merece um parabéns.", ["Juliana", "Pedrin", "João Ingo"]],
+    ["Maior Tigre do Ano", "MULTIPLE_CHOICE", "Indique o maior tigre da temporada.", ["Vitor", "João Ingo", "Lorenzo"]],
+    ["Quem seria um Hippie?", "MULTIPLE_CHOICE", "Indique o sujeito da temporada que seria um Hippie na década de 70.", ["Clara", "Laura", "Kalebe"]],
+    ["Estiloso do Ano", "MULTIPLE_CHOICE", "Indique o sujeito que melhor se estilizou durante a temporada.", ["Bianca", "Sayuri", "Miquéias"]],
+    ["Categoria da Noite", "TEXT", "", []],
+  ].map(([categoria, tipo, descricao, opcoes]) => ({ id: "", categoria, tipo, descricao, opcoes }));
+
+  const deFormulario = (c) => {
+    const base = { id: c.id, categoria: c.categoria, descricao: (c.descricao || "").trim() };
+    const ops = c.opcoes || [];
+    const venc = VENCEDORES[c.categoria];
+    if (c.tipo === "CHECKBOX") {
+      return { ...base, tipo: "musica", escolher: Math.min(ESCOLHER_SONS, ops.length),
+        descricao: (base.descricao ? base.descricao + " " : "") + `Escolha até ${Math.min(ESCOLHER_SONS, ops.length)}.`,
+        faixas: ops.map((titulo) => ({ titulo, artista: "", ...(TRECHOS[titulo] || {}) })),
+        vencedores: Array.isArray(venc) ? venc.map((t) => ops.indexOf(t)).filter((i) => i >= 0) : undefined };
+    }
+    if (ops.length) {
+      return { ...base, tipo: "top3", finalistas: ops.map((nome) => ({ nome, foto: FOTOS[nome] || "" })),
+        vencedor: venc ? ops.indexOf(venc) : undefined };
+    }
+    return { ...base, tipo: "livre", descricao: base.descricao || "Indique um nome. Ganha o nome mais votado.", vencedor: venc || "" };
+  };
+
+  let FINAL = [];
+  async function carregar() {
+    if (!DEMO) {
+      try {
+        const res = await fetch(CFG.SCRIPT_URL + "?action=categorias");
+        const data = await res.json();
+        if (data.ok && data.categorias.length) return data.categorias;
+      } catch (_) {}
+    }
+    return COPIA_FORM;
+  }
 
   /* ---------- Fase (só na prévia: botões embaixo; no site, ?fase=encerramento) ---------- */
   const params = new URLSearchParams(location.search);
@@ -158,6 +186,7 @@
 
   /* ---------- Grade de finalistas ---------- */
   const grid = $("#fin-grid");
+  function renderGrid() {
   FINAL.forEach((c, n) => {
     const li = document.createElement("li");
     li.className = "fin";
@@ -186,12 +215,14 @@
     }
     grid.appendChild(li);
   });
+  }
 
   /* ---------- Trechos de música ----------
-     Com URL em "trecho", toca o arquivo do início indicado pelo tempo de "duracao".
+     Com "url" de arquivo, toca do "inicio" pelo tempo de "duracao".
      Sem URL (prévia), toca uma melodia curta gerada no navegador. */
   let tocando = null;
   function pararAudio() {
+    document.querySelectorAll(".track-embed").forEach((el) => { el.previousElementSibling && $(".play", el.previousElementSibling)?.classList.remove("on"); el.remove(); });
     if (!tocando) return;
     tocando.stop();
     tocando = null;
@@ -202,9 +233,10 @@
     if (mesmo) return;
     const dur = faixa.duracao || 15;
     let parar, t0 = performance.now(), raf;
-    if (faixa.trecho) {
-      const a = new Audio(faixa.trecho);
-      a.currentTime = faixa.inicio || 0;
+    if (faixa.url) {
+      const a = new Audio(faixa.url);
+      const ini = faixa.inicio || 0;
+      if (ini) a.addEventListener("loadedmetadata", () => { a.currentTime = ini; }, { once: true });
       a.play().catch(() => {});
       parar = () => a.pause();
     } else {
@@ -225,7 +257,7 @@
       }
       parar = () => ctx.close();
     }
-    const fim = Math.min(dur, faixa.trecho ? dur : 7.7);
+    const fim = Math.min(dur, faixa.url ? dur : 7.7);
     btn.classList.add("on");
     btn.setAttribute("aria-label", "Pausar trecho de " + faixa.titulo);
     const passo = () => {
@@ -244,6 +276,33 @@
         barra.style.width = "0";
       },
     };
+  }
+
+  /* Spotify e YouTube tocam num player embutido que abre embaixo da faixa. */
+  function embed(f) {
+    const u = f.url || "";
+    let m = u.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?track\/([A-Za-z0-9]+)/);
+    if (m) return { src: `https://open.spotify.com/embed/track/${m[1]}?utm_source=generator&theme=0`, h: 80 };
+    m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/))([\w-]{11})/);
+    if (m) {
+      const ini = Math.floor(f.inicio || 0), fim = f.duracao ? ini + Math.floor(f.duracao) : 0;
+      return { src: `https://www.youtube-nocookie.com/embed/${m[1]}?start=${ini}${fim ? "&end=" + fim : ""}&autoplay=1&playsinline=1&rel=0`, h: 200 };
+    }
+    return null;
+  }
+  function alternarEmbed(row, emb, btn) {
+    const aberto = !!(row.nextElementSibling && row.nextElementSibling.classList.contains("track-embed"));
+    pararAudio();
+    if (aberto) return;
+    const box = document.createElement("div");
+    box.className = "track-embed";
+    const fr = document.createElement("iframe");
+    fr.src = emb.src; fr.height = emb.h; fr.loading = "lazy";
+    fr.allow = "autoplay; clipboard-write; encrypted-media; picture-in-picture";
+    fr.title = "Trecho";
+    box.appendChild(fr);
+    row.after(box);
+    btn.classList.add("on");
   }
 
   /* ---------- Urna da final ---------- */
@@ -321,8 +380,10 @@
         $(".track-artist", row).textContent = f.artista;
         const btn = $(".play", row);
         btn.setAttribute("aria-label", "Ouvir trecho de " + f.titulo);
-        btn.addEventListener("click", () => tocar(f, k, btn, $(".track-bar i", row)));
-        if (!f.trecho && !DEMO) { btn.disabled = true; btn.setAttribute("aria-hidden", "true"); btn.tabIndex = -1; row.classList.add("sem-trecho"); }
+        const emb = embed(f);
+        if (emb) btn.addEventListener("click", () => alternarEmbed(row, emb, btn));
+        else if (f.url || DEMO) btn.addEventListener("click", () => tocar(f, k, btn, $(".track-bar i", row)));
+        else { btn.disabled = true; btn.setAttribute("aria-hidden", "true"); btn.tabIndex = -1; row.classList.add("sem-trecho"); }
         const inp = $("input", row);
         inp.setAttribute("aria-label", "Escolher " + f.titulo);
         inp.checked = escolhidas.includes(f.titulo);
@@ -403,7 +464,7 @@
 
   $("#f-send").addEventListener("click", async () => {
     const msg = $("#f-send-msg"), btn = $("#f-send");
-    if (!FINAL.some(temVoto)) { msg.textContent = "Vote em pelo menos uma categoria."; msg.className = "form-msg err"; return; }
+    if (!FINAL.every(temVoto)) { msg.textContent = "Falta votar em alguma categoria. Toque nela para votar."; msg.className = "form-msg err"; return; }
     btn.disabled = true; btn.textContent = "Enviando…";
     const r = await enviarFinal({ nome: st.nome, email: st.email, votos: st.votos }).catch(() => ({ ok: false, erro: "Sem conexão. Tente de novo." }));
     if (!r.ok) {
@@ -427,19 +488,20 @@
       await new Promise((r) => setTimeout(r, 700));
       return { ok: true };
     }
-    const votos = {};
-    FINAL.forEach((c) => { if (temVoto(c)) votos[c.categoria] = c.tipo === "musica" ? st.votos[c.id].join(" | ") : st.votos[c.id]; });
+    if (FINAL.some((c) => !c.id)) return { ok: false, erro: "Não deu para carregar a votação. Recarregue a página e tente de novo." };
+    const votos = FINAL.filter(temVoto).map((c) => ({ id: c.id, resposta: st.votos[c.id] }));
     // text/plain evita o preflight CORS, que o Apps Script não responde
     const res = await fetch(CFG.SCRIPT_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ acao: "final", nome: dados.nome, email: dados.email, votos }),
+      body: JSON.stringify({ nome: dados.nome, email: dados.email, votos, origem: location.href }),
     });
     return res.json();
   }
 
   /* ---------- Envelopes do encerramento ---------- */
   const envGrid = $("#env-grid");
+  function renderEnvelopes() {
   FINAL.forEach((c, n) => {
     const li = document.createElement("li");
     li.className = "env";
@@ -458,7 +520,7 @@
     $(".win-kicker", li).textContent = c.categoria;
 
     const revelado = c.tipo === "musica" ? Array.isArray(c.vencedores) && c.vencedores.length > 0
-      : c.tipo === "top3" ? Number.isInteger(c.vencedor) && !!c.finalistas[c.vencedor] : !!c.vencedor;
+      : c.tipo === "top3" ? Number.isInteger(c.vencedor) && c.vencedor >= 0 && !!c.finalistas[c.vencedor] : !!c.vencedor;
     if (!revelado) {
       const h = document.createElement("p");
       h.className = "win-name"; h.textContent = "a revelar";
@@ -516,6 +578,17 @@
     li.addEventListener("click", alternar);
     li.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); alternar(); } });
     envGrid.appendChild(li);
+  });
+  }
+
+  /* ---------- Início: lê o formulário e monta a página ---------- */
+  const btnEntrar = $("#f-id button[type=submit]");
+  if (btnEntrar) btnEntrar.disabled = true;
+  carregar().then((cats) => {
+    FINAL = cats.map(deFormulario);
+    renderGrid();
+    renderEnvelopes();
+    if (btnEntrar) btnEntrar.disabled = false;
   });
 
   /* pétalas que estouram do envelope */

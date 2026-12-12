@@ -104,6 +104,8 @@ body[data-fase="encerramento"] [data-so="votacao"] { display: none !important; }
 .sem-trecho .play { cursor: default; }
 .sem-trecho .play svg, .sem-trecho .track-bar { display: none; }
 .track-artist:empty { display: none; }
+.track-embed { margin: -4px 0 4px; border: 2px solid var(--ink); border-radius: 16px; overflow: hidden; background: var(--ink); }
+.track-embed iframe { display: block; width: 100%; border: 0; }
 .track-title { display: block; font-family: var(--sub); font-size: 17px; line-height: 1.2; }
 .track-artist { display: block; font-size: 14px; opacity: .7; }
 .track-bar { display: block; height: 4px; margin-top: 6px; border-radius: 4px; background: rgba(43, 26, 16, .15); overflow: hidden; }
