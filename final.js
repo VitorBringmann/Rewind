@@ -20,7 +20,25 @@
                    ou lista de músicas em ordem. Sem isso, o envelope mostra "a revelar". */
   const ESCOLHER_SONS = 3;
   const FOTOS = {};
-  const TRECHOS = {};
+  const yt = (id, de, ate) => {
+    const seg = (t) => t.split(":").reduce((a, n) => a * 60 + Number(n), 0);
+    return { url: "https://youtu.be/" + id, inicio: seg(de), duracao: seg(ate) - seg(de) };
+  };
+  const TRECHOS = {
+    "À Espreita de Ti": yt("ERsqk3w25A4", "6:31", "6:55"),
+    "Deus de Paz": yt("qTHRJimrzfc", "2:46", "3:20"),
+    "Pisaduras": yt("Z_VnCWPuAS8", "2:21", "2:40"),
+    "Aviva Teu Povo": yt("7UF_M56Y6zE", "6:51", "7:23"),
+    "Como Prometestes": yt("UZDvxKiV8XY", "2:28:37", "2:29:06"),
+    "O Hino": yt("4EldSXDFg4U", "2:40", "3:00"),
+    "Cristo É Superior": yt("cMBbaFZB3XI", "8:02", "8:27"),
+    "Abra o Livro": yt("EqTai69cQU4", "2:47", "3:21"),
+    "Pai Nosso": yt("Xuvgrp7Fwnw", "1:37", "2:01"),
+    "Os Anjos Te Louvam": yt("Y1BWu509xyQ", "2:04", "2:21"),
+  };
+  // Procura pelo nome sem ligar para maiúsculas, acentos e espaços extras.
+  const chave = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const buscar = (obj, nome) => { const k = chave(nome); const e = Object.keys(obj).find((x) => chave(x) === k); return e ? obj[e] : undefined; };
   const VENCEDORES = {};
 
   // Cópia do formulário, usada só se não der para ler o original (prévia sem internet).
@@ -42,15 +60,15 @@
   const deFormulario = (c) => {
     const base = { id: c.id, categoria: c.categoria, descricao: (c.descricao || "").trim() };
     const ops = c.opcoes || [];
-    const venc = VENCEDORES[c.categoria];
+    const venc = buscar(VENCEDORES, c.categoria);
     if (c.tipo === "CHECKBOX") {
       return { ...base, tipo: "musica", escolher: Math.min(ESCOLHER_SONS, ops.length),
         descricao: (base.descricao ? base.descricao + " " : "") + `Escolha até ${Math.min(ESCOLHER_SONS, ops.length)}.`,
-        faixas: ops.map((titulo) => ({ titulo, artista: "", ...(TRECHOS[titulo] || {}) })),
+        faixas: ops.map((titulo) => ({ titulo, artista: "", ...(buscar(TRECHOS, titulo) || {}) })),
         vencedores: Array.isArray(venc) ? venc.map((t) => ops.indexOf(t)).filter((i) => i >= 0) : undefined };
     }
     if (ops.length) {
-      return { ...base, tipo: "top3", finalistas: ops.map((nome) => ({ nome, foto: FOTOS[nome] || "" })),
+      return { ...base, tipo: "top3", finalistas: ops.map((nome) => ({ nome, foto: buscar(FOTOS, nome) || "" })),
         vencedor: venc ? ops.indexOf(venc) : undefined };
     }
     return { ...base, tipo: "livre", descricao: base.descricao || "Indique um nome. Ganha o nome mais votado.", vencedor: venc || "" };
@@ -283,7 +301,7 @@
     const u = f.url || "";
     let m = u.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?track\/([A-Za-z0-9]+)/);
     if (m) return { src: `https://open.spotify.com/embed/track/${m[1]}?utm_source=generator&theme=0`, h: 80 };
-    m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/))([\w-]{11})/);
+    m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/);
     if (m) {
       const ini = Math.floor(f.inicio || 0), fim = f.duracao ? ini + Math.floor(f.duracao) : 0;
       return { src: `https://www.youtube-nocookie.com/embed/${m[1]}?start=${ini}${fim ? "&end=" + fim : ""}&autoplay=1&playsinline=1&rel=0`, h: 200 };
