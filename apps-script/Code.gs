@@ -14,11 +14,22 @@
  *   Implantar > Nova implantação > App da Web
  *   Executar como: Eu  ·  Quem pode acessar: Qualquer pessoa
  * Cole a URL /exec em config.js (SCRIPT_URL).
+ *
+ * Segunda fase (final.html): o próprio formulário virou a cédula da final
+ * (múltipla escolha, caixas de seleção e texto). O site lê as opções daqui e grava
+ * a resposta no formulário, como na primeira fase.
+ * "1 voto por e-mail" só olha respostas enviadas a partir de INICIO_VOTACAO,
+ * para quem votou na primeira fase poder votar de novo.
+ * Para atualizar sem mudar a URL: Implantar > Gerenciar implantações > lápis >
+ * Versão: Nova versão > Implantar.
  */
 
 const TITULO_EMAIL = 'E-mail';
 const TITULO_NOME = 'Nome';
+// Respostas anteriores a isso são da primeira fase e não contam para "1 por e-mail".
+const INICIO_VOTACAO = new Date('2026-12-12T09:00:00Z'); // 06:00 de Brasília
 const TIPOS_ACEITOS = [
+  FormApp.ItemType.CHECKBOX,
   FormApp.ItemType.TEXT,
   FormApp.ItemType.PARAGRAPH_TEXT,
   FormApp.ItemType.MULTIPLE_CHOICE,
@@ -59,8 +70,9 @@ function doPost(e) {
     votos.forEach(v => {
       const item = form.getItemById(Number(v.id));
       if (item && (item.getId() === itemEmail.getId() || (itemNome && item.getId() === itemNome.getId()))) return;
-      const valor = limpar_(v.resposta, 300);
-      if (!item || !valor || TIPOS_ACEITOS.indexOf(item.getType()) === -1) return;
+      if (!item || TIPOS_ACEITOS.indexOf(item.getType()) === -1) return;
+      const valor = valorValido_(item, v.resposta);
+      if (!valor) return;
       resp.withItemResponse(responder_(item, valor));
       gravados++;
     });
@@ -82,6 +94,7 @@ function lerCategorias_() {
       id: String(it.getId()),
       categoria: it.getTitle(),
       descricao: it.getHelpText(),
+      tipo: String(it.getType()),
       opcoes: opcoes_(it),
     }));
 }
@@ -90,7 +103,23 @@ function opcoes_(item) {
   const t = item.getType();
   if (t === FormApp.ItemType.MULTIPLE_CHOICE) return item.asMultipleChoiceItem().getChoices().map(c => c.getValue());
   if (t === FormApp.ItemType.LIST) return item.asListItem().getChoices().map(c => c.getValue());
+  if (t === FormApp.ItemType.CHECKBOX) return item.asCheckboxItem().getChoices().map(c => c.getValue());
   return [];
+}
+
+// Texto: limpo e cortado. Escolhas: só valores que existem no formulário.
+function valorValido_(item, bruto) {
+  const t = item.getType();
+  if (t === FormApp.ItemType.CHECKBOX) {
+    const ops = opcoes_(item);
+    const lista = (Array.isArray(bruto) ? bruto : [bruto]).map(String).filter(v => ops.indexOf(v) !== -1);
+    return lista.length ? lista.filter((v, i) => lista.indexOf(v) === i) : null;
+  }
+  if (t === FormApp.ItemType.MULTIPLE_CHOICE || t === FormApp.ItemType.LIST) {
+    const v = String(bruto == null ? '' : bruto);
+    return opcoes_(item).indexOf(v) !== -1 ? v : null;
+  }
+  return limpar_(bruto, 300) || null;
 }
 
 function responder_(item, valor) {
@@ -98,6 +127,7 @@ function responder_(item, valor) {
     case FormApp.ItemType.PARAGRAPH_TEXT: return item.asParagraphTextItem().createResponse(valor);
     case FormApp.ItemType.MULTIPLE_CHOICE: return item.asMultipleChoiceItem().createResponse(valor);
     case FormApp.ItemType.LIST: return item.asListItem().createResponse(valor);
+    case FormApp.ItemType.CHECKBOX: return item.asCheckboxItem().createResponse(valor);
     default: return item.asTextItem().createResponse(valor);
   }
 }
@@ -124,7 +154,7 @@ function itemPorId_(form, id) {
 }
 
 function emailJaRespondeu_(form, itemEmail, email) {
-  return form.getResponses().some(r => {
+  return form.getResponses(INICIO_VOTACAO).some(r => {
     const ir = r.getResponseForItem(itemEmail);
     return ir && String(ir.getResponse()).trim().toLowerCase() === email;
   });

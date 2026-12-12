@@ -1,0 +1,241 @@
+/* Rewind Awards · segunda fase e encerramento (usa a base de styles.css) */
+
+/* Mostra só a fase ativa */
+body[data-fase="votacao"] [data-so="encerramento"],
+body[data-fase="encerramento"] [data-so="votacao"] { display: none !important; }
+
+/* Seletor de prévia */
+.fase-switch {
+  position: fixed; left: 50%; bottom: 16px; z-index: 60; translate: -50% 0;
+  display: flex; align-items: center; gap: 4px;
+  padding: 5px 5px 5px 14px; background: var(--ink); color: var(--cream);
+  border-radius: 999px; box-shadow: 4px 4px 0 rgba(43, 26, 16, .35);
+  font-family: var(--sub); font-size: 13px; white-space: nowrap;
+}
+.fase-switch span { opacity: .6; margin-right: 6px; letter-spacing: .06em; text-transform: uppercase; font-size: 11px; }
+.fase-switch button {
+  font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
+  padding: 8px 14px; border-radius: 999px;
+}
+.fase-switch button[aria-selected="true"] { background: var(--orange); }
+
+/* ---------- Grade de finalistas ---------- */
+.fin-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.fin {
+  --c: var(--orange);
+  position: relative; overflow: hidden;
+  background: var(--c); color: var(--cream);
+  border: 2px solid var(--ink); border-radius: 22px;
+  padding: 20px 20px 22px;
+}
+.fin-n { font-family: var(--sub); font-size: 13px; opacity: .85; }
+.fin-name { font-family: var(--display); font-size: 24px; line-height: 1.05; margin: 8px 0 16px; }
+.fin-faces { display: flex; }
+.fin-faces .face { width: 64px; height: 64px; border-width: 2px; margin-right: -12px; box-shadow: 0 0 0 2px var(--c); }
+.fin-more { align-self: center; margin-left: 22px; font-family: var(--sub); font-size: 14px; }
+.fin-tracks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.fin-tracks li { display: flex; gap: 8px; align-items: baseline; }
+.fin-tracks li::before { content: "♪"; color: var(--mustard); }
+.fin-livre { margin: 0; font-family: var(--sub); font-size: 15px; opacity: .9; }
+
+/* ---------- Rosto (foto ou iniciais) ---------- */
+.face {
+  position: relative; flex: none; display: grid; place-items: center;
+  width: 100%; aspect-ratio: 1; border-radius: 50%; overflow: hidden;
+  background: var(--f, var(--teal)); color: var(--cream);
+  border: 2px solid var(--ink);
+  font-family: var(--display); font-size: 22px; line-height: 1;
+}
+.face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.face svg { position: absolute; width: 140%; opacity: .22; }
+
+/* ---------- Urna da final ---------- */
+.card-wide { width: min(860px, 100%); }
+.pick3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 26px; }
+.pol {
+  position: relative; cursor: pointer;
+  background: #fff8e8; border: 2px solid var(--ink); border-radius: 18px;
+  padding: 12px 12px 14px; text-align: center;
+  transition: transform .2s ease, background .2s, box-shadow .2s;
+}
+.pol:nth-child(1) { transform: rotate(-2deg); }
+.pol:nth-child(3) { transform: rotate(2deg); }
+.pol:hover { transform: translateY(-4px) rotate(0); }
+.pol input { position: absolute; opacity: 0; pointer-events: none; }
+.pol-photo { display: block; border-radius: 12px; overflow: hidden; border: 2px solid var(--ink); aspect-ratio: 4 / 5; }
+.pol-photo .face { border: 0; border-radius: 0; width: 100%; height: 100%; aspect-ratio: auto; font-size: 48px; }
+.pol-photo .face svg { width: 90%; }
+.pol-name { display: block; margin-top: 10px; font-family: var(--sub); font-size: 18px; line-height: 1.2; }
+.pol-badge {
+  position: absolute; top: -14px; right: -14px; width: 44px; height: 44px;
+  opacity: 0; transform: scale(.4) rotate(-90deg); transition: .3s cubic-bezier(.2, 1.4, .4, 1);
+}
+.pol-badge .petals { fill: var(--orange); }
+.pol:has(input:checked) { background: var(--mustard); transform: translateY(-6px) rotate(0); box-shadow: 6px 6px 0 var(--ink); }
+.pol:has(input:checked) .pol-badge { opacity: 1; transform: none; }
+.pol:focus-within { outline: 3px solid var(--teal); outline-offset: 3px; }
+
+.tracks { display: grid; gap: 10px; margin-bottom: 14px; }
+.track {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px;
+  padding: 10px 14px 10px 10px; border: 2px solid var(--ink); border-radius: 16px; background: #fff8e8;
+  transition: background .2s;
+}
+.track:has(input:checked) { background: var(--mustard); }
+.track:has(input:disabled:not(:checked)) .track-pick { opacity: .35; }
+.play {
+  position: relative; width: 52px; height: 52px; border-radius: 50%; cursor: pointer;
+  border: 2px solid var(--ink); background: var(--ink); color: var(--cream);
+  display: grid; place-items: center; padding: 0;
+}
+/* disco de vinil: gira enquanto toca */
+.play::before {
+  content: ""; position: absolute; inset: 5px; border-radius: 50%;
+  background: repeating-radial-gradient(circle, #3b281c 0 2px, #2b1a10 2px 4px);
+}
+.play::after { content: ""; position: absolute; width: 16px; height: 16px; border-radius: 50%; background: var(--orange); border: 2px solid var(--ink); }
+.play svg { position: relative; z-index: 1; width: 18px; height: 18px; fill: var(--cream); filter: drop-shadow(0 0 2px var(--ink)); }
+.play .i-pause { display: none; }
+.play.on { animation: spin 2.4s linear infinite; }
+.play.on .i-play { display: none; }
+.play.on .i-pause { display: block; }
+.track-info { min-width: 0; }
+/* faixa ainda sem trecho: o disco fica só de enfeite */
+.sem-trecho .play { cursor: default; }
+.sem-trecho .play svg, .sem-trecho .track-bar { display: none; }
+.track-artist:empty { display: none; }
+.track-embed { margin: -4px 0 4px; border: 2px solid var(--ink); border-radius: 16px; overflow: hidden; background: var(--ink); }
+.track-embed iframe { display: block; width: 100%; border: 0; }
+.track-title { display: block; font-family: var(--sub); font-size: 17px; line-height: 1.2; }
+.track-artist { display: block; font-size: 14px; opacity: .7; }
+.track-bar { display: block; height: 4px; margin-top: 6px; border-radius: 4px; background: rgba(43, 26, 16, .15); overflow: hidden; }
+.track-bar i { display: block; height: 100%; width: 0; background: var(--orange); }
+.track-pick { position: relative; cursor: pointer; display: grid; place-items: center; }
+.track-pick input { position: absolute; opacity: 0; }
+.track-pick .opt-dot { width: 32px; height: 32px; }
+.track-pick .opt-dot svg { width: 22px; }
+.track-pick:has(input:checked) .opt-dot { background: var(--orange); }
+.track-pick:has(input:checked) .opt-dot svg { opacity: 1; transform: none; }
+.track-pick:focus-within { outline: 3px solid var(--teal); outline-offset: 3px; border-radius: 50%; }
+.pick-count { margin: 0 0 24px; font-family: var(--sub); font-size: 15px; }
+.pick-count b { color: var(--orange); font-weight: 400; }
+
+@media (max-width: 560px) {
+  .pick3 { grid-template-columns: 1fr; gap: 10px; }
+  .pol, .pol:nth-child(1), .pol:nth-child(3) { transform: none; display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 14px; text-align: left; padding: 10px; }
+  .pol:has(input:checked) { transform: none; }
+  .pol-photo { aspect-ratio: 1; }
+  .pol-photo .face { font-size: 30px; }
+  .pol-name { margin: 0; }
+  .pol-badge { top: 50%; right: 12px; margin-top: -18px; width: 36px; height: 36px; }
+  .track { gap: 10px; }
+}
+
+/* ---------- Envelopes ---------- */
+.env-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
+.env {
+  --c: var(--orange);
+  position: relative; min-height: 320px; cursor: pointer;
+  background: var(--c); color: var(--cream);
+  border: 2px solid var(--ink); border-radius: 22px; overflow: hidden;
+  box-shadow: 6px 6px 0 var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .25s ease;
+}
+.env:hover { transform: translateY(-4px) rotate(-1deg); }
+.env:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+/* face fechada */
+.env-front { position: absolute; inset: 0; padding: 22px; display: flex; flex-direction: column; justify-content: flex-end; transition: opacity .35s ease .15s; }
+.env-flap {
+  position: absolute; left: 0; right: 0; top: 0; height: 46%;
+  background: color-mix(in srgb, var(--c) 78%, #000);
+  -webkit-clip-path: polygon(0 0, 100% 0, 50% 100%); clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: top center;
+  transition: transform .55s cubic-bezier(.6, .05, .3, 1);
+}
+.env-seal {
+  position: absolute; left: 50%; top: 46%; width: 64px; height: 64px; margin: -32px 0 0 -32px;
+  border-radius: 50%; background: var(--red); border: 2px solid var(--ink);
+  display: grid; place-items: center; color: var(--cream);
+  box-shadow: inset 0 0 0 6px rgba(0, 0, 0, .15);
+  transition: transform .4s ease, opacity .3s ease;
+}
+.env-seal svg { width: 40px; --sym-fig: var(--mustard); --sym-fig-op: 1; }
+.env-n { font-family: var(--sub); font-size: 13px; opacity: .85; }
+.env-cat { font-family: var(--display); font-size: 22px; line-height: 1.05; margin: 6px 0 6px; }
+.env-hint { font-family: var(--sub); font-size: 12px; opacity: .7; letter-spacing: .04em; }
+
+/* suspense antes de abrir */
+.env.tremendo { animation: tremer .9s ease-in-out; }
+.env.tremendo .env-seal { animation: pulsar .9s ease-in-out; }
+@keyframes tremer {
+  0%, 100% { transform: none; }
+  15% { transform: rotate(-2deg); } 30% { transform: rotate(2deg); }
+  45% { transform: rotate(-3deg) scale(1.02); } 60% { transform: rotate(3deg) scale(1.02); }
+  75% { transform: rotate(-1deg) scale(1.03); }
+}
+@keyframes pulsar { 50% { transform: scale(1.18); } }
+
+/* aberto */
+.env.aberto .env-flap { transform: scaleY(-1) translateY(8%); }
+.env.aberto .env-seal { transform: scale(0) rotate(160deg); opacity: 0; }
+.env.aberto .env-front { opacity: 0; pointer-events: none; transition-delay: 0s; }
+.env-win {
+  position: absolute; inset: 0; padding: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  background: var(--cream); color: var(--ink);
+  transform: translateY(102%); transition: transform .6s cubic-bezier(.2, 1.2, .4, 1) .2s;
+}
+.env.aberto .env-win { transform: none; }
+.env.aberto:hover { transform: none; }
+.win-kicker { font-family: var(--sub); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--c); filter: brightness(.85); margin: 0 0 12px; }
+.win-face { width: 120px; margin-bottom: 12px; }
+.win-face .face { font-size: 42px; box-shadow: 0 0 0 6px var(--c); }
+.win-name { font-family: var(--display); font-size: 30px; line-height: 1.05; margin: 0; }
+.win-label { margin: 8px 0 0; font-family: var(--sub); font-size: 14px; opacity: .7; }
+.win-podium { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 8px; text-align: left; }
+.win-podium li { display: grid; grid-template-columns: 38px 1fr; gap: 10px; align-items: center; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 14px; background: #fff8e8; }
+.win-podium li:first-child { background: var(--mustard); }
+.win-pos { font-family: var(--display); font-size: 22px; color: var(--orange); text-align: center; }
+.win-podium .track-title { font-size: 16px; }
+.win-podium .track-artist { font-size: 13px; }
+
+/* pétalas que voam na revelação */
+.petal-burst { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 70; pointer-events: none; }
+.petal-burst svg { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; }
+.petals { fill: var(--pc, var(--red)); }
+.petal-burst .petals { stroke: var(--ink); stroke-width: 8; }
+.petal-burst .flower-core { stroke-width: 8; }
+
+.hero-end .display { color: var(--plum); }
+.hero-end .wobble-2 { color: var(--red); }
+@media (max-width: 560px) { .env { min-height: 250px; } }
+
+/* ---------- Último olhar no estilo dos cards ---------- */
+.rev-grid { list-style: none; padding: 0; margin: 0 0 26px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.rev {
+  --c: var(--orange);
+  position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px;
+  min-height: 96px; padding: 14px 16px; cursor: pointer; overflow: hidden;
+  background: var(--c); color: var(--cream);
+  border: 2px solid var(--ink); border-radius: 18px;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.rev:hover { transform: translateY(-3px) rotate(-.6deg); box-shadow: 4px 4px 0 var(--ink); }
+.rev:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+.rev-music { grid-column: 1 / -1; grid-template-columns: 1fr; }
+.rev-n { display: block; font-family: var(--sub); font-size: 12px; opacity: .85; }
+.rev-cat { display: block; font-family: var(--display); font-size: 19px; line-height: 1.08; margin: 4px 0 6px; }
+.rev-pick { display: block; font-family: var(--sub); font-size: 16px; line-height: 1.2; }
+.rev-pick.vazio { opacity: .7; font-style: italic; font-family: var(--body); }
+.rev .face { width: 62px; font-size: 22px; box-shadow: 0 0 0 3px var(--cream); }
+.rev-tracks { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.rev-tracks li { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: var(--cream); color: var(--ink); border: 2px solid var(--ink); font-family: var(--sub); font-size: 15px; }
+.rev-tracks .disc { position: relative; width: 26px; height: 26px; border-radius: 50%; background: repeating-radial-gradient(circle, #3b281c 0 2px, #2b1a10 2px 4px); }
+.rev-tracks .disc::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--orange); }
+.rev-art { position: absolute; right: -18px; bottom: -18px; width: 70px; opacity: .2; color: var(--cream); pointer-events: none; }
+.rev .rev-art .petals { fill: var(--cream); stroke: none; }
+.rev .rev-art .flower-core, .rev .rev-art .flower-dot { fill: transparent; stroke: none; }
+.rev-art:has(use[href="#art-peace"]) { opacity: .45; --sym-cloud: var(--ink); --sym-fig: var(--cream); --sym-fig-op: 1; }
+.rev-livre { grid-column: 1 / -1; justify-self: center; width: calc(50% - 6px); }
+@media (max-width: 560px) { .rev-grid { grid-template-columns: 1fr; } .rev-livre { width: 100%; } }
