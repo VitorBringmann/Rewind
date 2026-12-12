@@ -26,7 +26,7 @@
   // Cópia do formulário, usada só se não der para ler o original (prévia sem internet).
   const COPIA_FORM = [
     ["Sons do Ano", "CHECKBOX", "Indique os sons mais marcantes da temporada.",
-      ["Deus de Paz", "À Espreita de Ti", "Pisaduras", "Aviva Teu Povo", "Como Prometestes", "O Hino", "Cristo É Superior", "Abra o Livro", "Pai Nosso"]],
+      ["Deus de Paz", "À Espreita de Ti", "Pisaduras", "Aviva Teu Povo", "Como Prometestes", "O Hino", "Cristo É Superior", "Abra o Livro", "Pai Nosso", "Os Anjos Te Louvam"]],
     ["Engraçado do ano", "MULTIPLE_CHOICE", "Indique o sujeito mais engraçado da temporada.", ["Vitor", "Nathan", "Miquéias"]],
     ["Ícone do Ano", "MULTIPLE_CHOICE", "Indique o sujeito mais icônico da temporada.", ["João Ingo", "Juliana", "Pedrin"]],
     ["Performático do Ano", "MULTIPLE_CHOICE", "Indique o sujeito que maior performou durante a temporada.", ["Samuel", "Nathan", "Miquéias"]],
